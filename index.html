@@ -345,7 +345,7 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
     var m = /(\d)/.exec(String(v == null ? "" : v).trim());
     if (!m) return "";
     var n = +m[1];
-    return (n >= 1 && n <= 5) ? REGIONES[n - 1] : "";
+    return (n >= 1 && n <= REGIONES.length) ? REGIONES[n - 1] : "";
   }
   function etiqueta(r){ return normRegion(r) || "Sin región"; }
   function porAbrir(c){ return (c.estado || "") === "por_abrir"; }
