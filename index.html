@@ -133,6 +133,26 @@ tbody tr:hover{background:var(--accent-soft)}
 .form-grid{display:grid; gap:12px; grid-template-columns:1fr 1fr}
 .form-grid .wide{grid-column:1/-1}
 .row-end{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap}
+/* ---- panel de configuración ---- */
+.cfg-tabs{display:flex; gap:6px; border-bottom:1px solid var(--line); padding-bottom:10px}
+.cfg-tab{font:inherit; font-weight:600; font-size:13.5px; padding:6px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); cursor:pointer}
+.cfg-tab.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.cfg-nota{margin:0; font-size:13px; color:var(--ink-3)}
+.cfg-fila{display:grid; grid-template-columns:1fr 1.3fr auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line-2)}
+.cfg-fila input{width:100%}
+.cfg-acc{display:flex; gap:4px}
+.cfg-mini{font:inherit; font-size:13px; line-height:1; width:30px; height:30px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); cursor:pointer}
+.cfg-mini:disabled{opacity:.35; cursor:default}
+.cfg-mini.quitar{color:var(--bad)}
+.cfg-cuenta{font-size:12px; font-weight:600; color:var(--ink-3); white-space:nowrap}
+.cfg-barra{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.cfg-sel{font-size:13px; font-weight:600; color:var(--ink-3); margin-right:auto}
+.cfg-tabla{max-height:42vh; overflow-y:auto; border:1px solid var(--line); border-radius:10px; padding:4px 10px}
+.cfg-club{display:flex; gap:9px; align-items:center; padding:5px 0; font-size:13.5px; border-bottom:1px solid var(--line-2)}
+.cfg-club:last-child{border-bottom:none}
+.cfg-club input{width:auto; margin:0}
+.cfg-club .cfg-reg{margin-left:auto; font-size:12px; color:var(--ink-3); white-space:nowrap}
+@media (max-width:560px){ .cfg-fila{grid-template-columns:1fr; gap:6px} }
 @media (max-width:520px){ .form-grid{grid-template-columns:1fr} .kv{grid-template-columns:1fr} }
 
 .mapa-box{position:relative; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px 16px 10px; box-shadow:var(--shadow)}
@@ -212,6 +232,7 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
       </div>
       <button class="btn" id="csvBtn" type="button">CSV</button>
       <button class="btn" id="adminBtn" type="button">Acceso interno</button>
+      <button class="btn" id="cfgBtn" type="button" hidden>Configuración</button>
       <button class="btn btn-accent" id="newBtn" type="button" hidden>+ Nuevo club</button>
     </div>
   </div>
@@ -278,6 +299,42 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
   </form>
 </div>
 
+<div class="modal" id="cfgModal" hidden>
+  <div class="sheet wide" id="cfgSheet">
+    <h3>Configuración</h3>
+    <div class="cfg-tabs" role="tablist">
+      <button class="cfg-tab on" type="button" data-cfg="regiones">Regiones</button>
+      <button class="cfg-tab" type="button" data-cfg="clubes">Clubes</button>
+    </div>
+
+    <section class="cfg-pane" id="cfgRegiones">
+      <p class="cfg-nota">Cambia el nombre o el regional directo en la lista. El orden es el que se usa en la vista de Regiones.</p>
+      <div id="cfgLista"></div>
+      <button class="btn" type="button" id="cfgAdd">+ Agregar región</button>
+    </section>
+
+    <section class="cfg-pane" id="cfgClubes" hidden>
+      <div class="cfg-barra">
+        <select id="cfgFiltro"></select>
+        <span class="cfg-sel" id="cfgSel">0 seleccionados</span>
+        <button class="btn" type="button" id="cfgTodos">Seleccionar todos</button>
+      </div>
+      <div class="cfg-tabla" id="cfgClubLista"></div>
+      <div class="cfg-barra">
+        <select id="cfgDestino"></select>
+        <button class="btn" type="button" id="cfgMover" disabled>Mover a esta región</button>
+        <button class="btn btn-danger" type="button" id="cfgBorrar" disabled>Dar de baja</button>
+      </div>
+    </section>
+
+    <div class="msg" id="cfgMsg"></div>
+    <div class="row-end">
+      <button class="btn" type="button" id="cfgCerrar">Cerrar</button>
+      <button class="btn btn-accent" type="button" id="cfgGuardar">Guardar regiones</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -329,7 +386,23 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
                 ["telAdminPlaza","Teléfono del administrador",1]];
 
   /* ---------- filtrado y render ---------- */
-  var REGIONES = ["Región 1","Región 2","Región 3","Región 4","Región 5","Región 6"];
+  // Las regiones llegan del servidor; esto es solo el respaldo si la API falla.
+  var regiones = [
+    { nombre:"Región 1", regional:"Amanda Lorena de la Rosa Pulido" },
+    { nombre:"Región 2", regional:"Atenas Donaji Cerecedo Sierra" },
+    { nombre:"Región 3", regional:"Eduardo Martines García" },
+    { nombre:"Región 4", regional:"Jesús López Guzmán" },
+    { nombre:"Región 5", regional:"Salvador Mora Márquez" },
+    { nombre:"Región 6", regional:"Edmundo Jimenez Estevez" }
+  ];
+  function nombresRegion(){ return regiones.map(function(r){ return r.nombre; }); }
+  function plano(s){
+    return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g,"").trim().toLowerCase();
+  }
+  function regionalDe(nombre){
+    var hit = regiones.filter(function(r){ return r.nombre === nombre; })[0];
+    return hit ? hit.regional : "";
+  }
   var ENTIDADES = ["Aguascalientes","Baja California","Baja California Sur","Campeche","Chiapas",
     "Chihuahua","Ciudad de México","Coahuila","Colima","Durango","Guanajuato","Guerrero","Hidalgo",
     "Jalisco","México","Michoacán","Morelos","Nayarit","Nuevo León","Oaxaca","Puebla","Querétaro",
@@ -340,12 +413,17 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
   // Cada toque de "+" multiplica por 1.6, así que el segundo llega a 2.56:
   // el umbral queda debajo para que ahí ya desaparezcan los puntos.
   var Z_MIN = 1, Z_MAX = 14, Z_PUNTOS = 2.5;   // arriba de Z_PUNTOS ya no hacen falta los puntos
-  // Acepta lo que haya guardado (R1, Region 1, 3…) y lo devuelve como "Región N".
+  // Acepta lo que haya guardado (el nombre exacto, R1, Region 1, 3…) y devuelve
+  // el nombre de la región tal como está dada de alta hoy.
   function normRegion(v){
-    var m = /(\d)/.exec(String(v == null ? "" : v).trim());
+    var p = plano(v);
+    if (!p) return "";
+    var exacto = regiones.filter(function(r){ return plano(r.nombre) === p; })[0];
+    if (exacto) return exacto.nombre;
+    var m = /^(?:r|region)?\s*(\d{1,2})$/.exec(p);
     if (!m) return "";
     var n = +m[1];
-    return (n >= 1 && n <= REGIONES.length) ? REGIONES[n - 1] : "";
+    return (n >= 1 && n <= regiones.length) ? regiones[n - 1].nombre : "";
   }
   function etiqueta(r){ return normRegion(r) || "Sin región"; }
   function porAbrir(c){ return (c.estado || "") === "por_abrir"; }
@@ -408,22 +486,12 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
             }).join("") + "</tr>"; }).join("")
       + "</tbody>";
   }
-  // Quién lleva cada región. Si mañana cambia un regional, se ajusta aquí.
-  var REGIONALES = {
-    "Región 1": "Amanda Lorena de la Rosa Pulido",
-    "Región 2": "Atenas Donaji Cerecedo Sierra",
-    "Región 3": "Eduardo Martines García",
-    "Región 4": "Jesús López Guzmán",
-    "Región 5": "Salvador Mora Márquez",
-    "Región 6": "Edmundo Jimenez Estevez"
-  };
-
   function renderRegiones(list){
-    var orden = REGIONES.concat([""]);
+    var orden = nombresRegion().concat([""]);
     var html = orden.map(function(r){
       var del = list.filter(function(c){ return normRegion(c.region) === r; });
       if (!del.length) return "";
-      var jefe = REGIONALES[r];
+      var jefe = regionalDe(r);
       return '<section class="reg">'
         + '<div class="reg-head"><h2>' + esc(etiqueta(r)) + '</h2>'
         + (jefe ? '<span class="reg-jefe">Regional <b>' + esc(jefe) + '</b></span>' : '')
@@ -654,6 +722,7 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
     renderChips();
     pintaTotales();
     $("newBtn").hidden = !puedeEditar();
+    $("cfgBtn").hidden = !puedeEditar();
     $("adminBtn").innerHTML = rol
       ? '<span class="badge-admin">' + (rol === "admin" ? "Admin" : "Visor") + '</span> Salir'
       : "Acceso interno";
@@ -764,7 +833,7 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
         var actual = normRegion(val);
         ctrl = '<select id="f_region">'
           + '<option value=""' + (actual ? "" : " selected") + '>Sin asignar</option>'
-          + REGIONES.map(function(r){
+          + nombresRegion().map(function(r){
               return '<option value="' + esc(r) + '"' + (actual === r ? " selected" : "") + ">" + esc(r) + "</option>";
             }).join("")
           + "</select>";
@@ -859,6 +928,176 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
   }
 
+  /* ---------- configuración (solo admin) ---------- */
+  // borrador: se trabaja sobre una copia y nada se guarda hasta "Guardar regiones".
+  // "orig" recuerda con qué nombre llegó cada región, para poder renombrarla sin
+  // dejar huérfanos a sus clubes. "bajas" lleva las borradas y a dónde van.
+  var cfgDraft = [], cfgBajas = {}, cfgSel = {}, cfgFiltro = "*", cfgBorrarArmado = false;
+
+  function cuentaEnRegion(nombre){
+    return clubs.filter(function(c){ return normRegion(c.region) === nombre; }).length;
+  }
+  function cfgAviso(txt, mal){
+    var m = $("cfgMsg");
+    m.textContent = txt || "";
+    m.className = "msg" + (txt ? (mal ? " bad" : " ok") : "");
+  }
+
+  function pintaRegiones(){
+    $("cfgLista").innerHTML = cfgDraft.map(function(r, i){
+      var n = r.orig ? cuentaEnRegion(r.orig) : 0;
+      return '<div class="cfg-fila" data-i="' + i + '">'
+        + '<input type="text" class="cfg-nom" value="' + esc(r.nombre) + '" maxlength="40" placeholder="Nombre de la región">'
+        + '<input type="text" class="cfg-reg" value="' + esc(r.regional) + '" maxlength="120" placeholder="Nombre del regional">'
+        + '<span class="cfg-acc"><span class="cfg-cuenta">' + n + (n === 1 ? " club" : " clubes") + "</span>"
+        + '<button class="cfg-mini" type="button" data-sube="' + i + '" title="Subir"' + (i === 0 ? " disabled" : "") + ">↑</button>"
+        + '<button class="cfg-mini" type="button" data-baja="' + i + '" title="Bajar"' + (i === cfgDraft.length - 1 ? " disabled" : "") + ">↓</button>"
+        + '<button class="cfg-mini quitar" type="button" data-quita="' + i + '" title="Quitar"' + (cfgDraft.length < 2 ? " disabled" : "") + ">✕</button>"
+        + "</span></div>";
+    }).join("");
+  }
+
+  function pintaClubesCfg(){
+    var opcs = [["*","Todas las regiones"],["","Sin región"]]
+      .concat(cfgDraft.map(function(r){ return [r.nombre, r.nombre]; }));
+    $("cfgFiltro").innerHTML = opcs.map(function(o){
+      return '<option value="' + esc(o[0]) + '"' + (cfgFiltro === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+    }).join("");
+    $("cfgDestino").innerHTML = '<option value="">Sin región</option>'
+      + cfgDraft.map(function(r){ return '<option value="' + esc(r.nombre) + '">' + esc(r.nombre) + "</option>"; }).join("");
+    var lista = clubs.filter(function(c){
+      if (cfgFiltro === "*") return true;
+      return normRegion(c.region) === cfgFiltro;
+    });
+    lista.sort(function(a,b){ return String(a.club).localeCompare(String(b.club), "es"); });
+    $("cfgClubLista").innerHTML = lista.length
+      ? lista.map(function(c){
+          return '<label class="cfg-club"><input type="checkbox" data-id="' + esc(c.id) + '"'
+            + (cfgSel[c.id] ? " checked" : "") + "><span>" + esc(c.club) + "</span>"
+            + '<span class="cfg-reg">' + esc(normRegion(c.region) || "Sin región") + "</span></label>";
+        }).join("")
+      : '<p class="cfg-nota" style="padding:10px 0">No hay clubes en este filtro.</p>';
+    cuentaSeleccion();
+  }
+
+  function cuentaSeleccion(){
+    var n = Object.keys(cfgSel).filter(function(k){ return cfgSel[k]; }).length;
+    $("cfgSel").textContent = n + (n === 1 ? " seleccionado" : " seleccionados");
+    $("cfgMover").disabled = !n;
+    $("cfgBorrar").disabled = !n;
+    if (!n && cfgBorrarArmado){ cfgBorrarArmado = false; $("cfgBorrar").textContent = "Dar de baja"; }
+  }
+
+  function abreCfg(){
+    cfgDraft = regiones.map(function(r){ return { nombre:r.nombre, regional:r.regional, orig:r.nombre }; });
+    cfgBajas = {}; cfgSel = {}; cfgFiltro = "*"; cfgBorrarArmado = false;
+    $("cfgBorrar").textContent = "Dar de baja";
+    cfgAviso("");
+    pintaRegiones(); pintaClubesCfg();
+    $("cfgModal").hidden = false;
+  }
+
+  // Lee lo tecleado antes de reordenar o guardar: los inputs son la verdad.
+  function leeDraft(){
+    Array.prototype.forEach.call($("cfgLista").querySelectorAll(".cfg-fila"), function(f){
+      var i = +f.dataset.i;
+      if (!cfgDraft[i]) return;
+      cfgDraft[i].nombre = f.querySelector(".cfg-nom").value.trim();
+      cfgDraft[i].regional = f.querySelector(".cfg-reg").value.trim();
+    });
+  }
+
+  function quitaRegion(i){
+    leeDraft();
+    var r = cfgDraft[i];
+    if (!r) return;
+    var n = r.orig ? cuentaEnRegion(r.orig) : 0;
+    if (!n){
+      if (r.orig) cfgBajas[r.orig] = "";
+      cfgDraft.splice(i, 1);
+      pintaRegiones(); pintaClubesCfg();
+      return;
+    }
+    var otras = cfgDraft.filter(function(x, j){ return j !== i; });
+    var fila = $("cfgLista").querySelector('.cfg-fila[data-i="' + i + '"]');
+    fila.innerHTML = '<span class="cfg-nota">«' + esc(r.nombre) + '» tiene ' + n
+      + (n === 1 ? " club" : " clubes") + ". ¿A dónde pasan?</span>"
+      + '<select class="cfg-adonde"><option value="">Sin región</option>'
+      + otras.map(function(x){ return '<option value="' + esc(x.nombre) + '">' + esc(x.nombre) + "</option>"; }).join("")
+      + "</select>"
+      + '<span class="cfg-acc"><button class="cfg-mini quitar" type="button" data-confirma="' + i + '" title="Confirmar">✓</button>'
+      + '<button class="cfg-mini" type="button" data-cancela="1" title="Cancelar">↩</button></span>';
+  }
+
+  async function guardaRegiones(){
+    leeDraft();
+    if (cfgDraft.some(function(r){ return !r.nombre; })) return cfgAviso("Hay una región sin nombre.", true);
+    var vistos = {};
+    for (var i = 0; i < cfgDraft.length; i++){
+      var k = plano(cfgDraft[i].nombre);
+      if (vistos[k]) return cfgAviso("«" + cfgDraft[i].nombre + "» está repetida.", true);
+      vistos[k] = true;
+    }
+    var movimientos = {};
+    Object.keys(cfgBajas).forEach(function(viejo){ movimientos[viejo] = cfgBajas[viejo]; });
+    cfgDraft.forEach(function(r){ if (r.orig && r.orig !== r.nombre) movimientos[r.orig] = r.nombre; });
+
+    $("cfgGuardar").disabled = true;
+    cfgAviso("Guardando…");
+    try {
+      var res = await fetch("/api/regiones", {
+        method:"PUT", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ regiones: cfgDraft.map(function(r){ return { nombre:r.nombre, regional:r.regional }; }), movimientos: movimientos })
+      });
+      if (res.status === 401) throw new Error("sesion");
+      if (!res.ok){
+        var d = null; try { d = await res.json(); } catch(e){}
+        throw new Error((d && d.error) || ("error-" + res.status));
+      }
+      var j = await res.json();
+      regiones = j.regiones;
+      await cargar();                       // los clubes pudieron moverse en el servidor
+      cfgDraft = regiones.map(function(r){ return { nombre:r.nombre, regional:r.regional, orig:r.nombre }; });
+      cfgBajas = {};
+      pintaRegiones(); pintaClubesCfg();
+      render();
+      cfgAviso("Listo" + (j.clubesMovidos ? " · " + j.clubesMovidos + " club(es) reacomodados" : "") + ".");
+      toast("Regiones actualizadas");
+    } catch(e){
+      cfgAviso(errText(e), true);
+    }
+    $("cfgGuardar").disabled = false;
+  }
+
+  async function aplicaClubes(accion){
+    var ids = Object.keys(cfgSel).filter(function(k){ return cfgSel[k]; });
+    if (!ids.length) return;
+    var snapshot = clubs.slice();
+    if (accion === "mover"){
+      var destino = $("cfgDestino").value;
+      clubs = clubs.map(function(c){
+        return cfgSel[c.id] ? Object.assign({}, c, { region: destino }) : c;
+      });
+    } else {
+      if (clubs.length - ids.length < 1) return cfgAviso("El directorio no puede quedar vacío.", true);
+      clubs = clubs.filter(function(c){ return !cfgSel[c.id]; });
+    }
+    $("cfgMover").disabled = true; $("cfgBorrar").disabled = true;
+    cfgAviso("Guardando…");
+    try {
+      await publish();
+      cfgSel = {};
+      pintaRegiones(); pintaClubesCfg(); render();
+      cfgAviso(accion === "mover" ? ids.length + " club(es) movidos." : ids.length + " club(es) dados de baja.");
+      toast(accion === "mover" ? "Clubes movidos" : "Clubes dados de baja");
+    } catch(e){
+      clubs = snapshot;
+      pintaClubesCfg(); render();
+      cfgAviso(errText(e), true);
+    }
+    cuentaSeleccion();
+  }
+
   /* ---------- eventos ---------- */
   $("q").addEventListener("input", function(e){ filter.q = e.target.value.trim(); render(); });
   $("chips").addEventListener("click", function(e){ var b = e.target.closest(".chip"); if (b){ filter.city = b.dataset.city; filter.entidad = ""; render(); } });
@@ -932,6 +1171,7 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
   document.addEventListener("keydown", function(e){
     if (e.key !== "Escape") return;
     if (!$("editModal").hidden) $("editModal").hidden = true;
+    else if (!$("cfgModal").hidden) $("cfgModal").hidden = true;
     else if (!$("loginModal").hidden) $("loginModal").hidden = true;
     else closeDrawer();
   });
@@ -992,7 +1232,71 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
     } finally { btn.disabled = false; }
   });
   $("newBtn").addEventListener("click", function(){ openEdit(null); });
-  $("editCancel").addEventListener("click", function(){ $("editModal").hidden = true; });
+
+  $("cfgBtn").addEventListener("click", abreCfg);
+  $("cfgCerrar").addEventListener("click", function(){ $("cfgModal").hidden = true; render(); });
+  $("cfgGuardar").addEventListener("click", guardaRegiones);
+  $("cfgAdd").addEventListener("click", function(){
+    leeDraft();
+    cfgDraft.push({ nombre:"Región " + (cfgDraft.length + 1), regional:"", orig:null });
+    pintaRegiones(); pintaClubesCfg();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".cfg-tab"), function(t){
+    t.addEventListener("click", function(){
+      Array.prototype.forEach.call(document.querySelectorAll(".cfg-tab"), function(x){ x.classList.toggle("on", x === t); });
+      var cual = t.dataset.cfg;
+      $("cfgRegiones").hidden = cual !== "regiones";
+      $("cfgClubes").hidden = cual !== "clubes";
+      if (cual === "clubes") pintaClubesCfg();
+    });
+  });
+  $("cfgLista").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.sube !== undefined){
+      leeDraft();
+      var i = +b.dataset.sube; var t = cfgDraft[i - 1]; cfgDraft[i - 1] = cfgDraft[i]; cfgDraft[i] = t;
+      pintaRegiones();
+    } else if (b.dataset.baja !== undefined){
+      leeDraft();
+      var j = +b.dataset.baja; var u = cfgDraft[j + 1]; cfgDraft[j + 1] = cfgDraft[j]; cfgDraft[j] = u;
+      pintaRegiones();
+    } else if (b.dataset.quita !== undefined){
+      quitaRegion(+b.dataset.quita);
+    } else if (b.dataset.confirma !== undefined){
+      var k = +b.dataset.confirma;
+      var destino = b.closest(".cfg-fila").querySelector(".cfg-adonde").value;
+      var r = cfgDraft[k];
+      if (r && r.orig) cfgBajas[r.orig] = destino;
+      cfgDraft.splice(k, 1);
+      pintaRegiones(); pintaClubesCfg();
+      cfgAviso("Se aplica al guardar.");
+    } else if (b.dataset.cancela !== undefined){
+      pintaRegiones();
+    }
+  });
+  $("cfgFiltro").addEventListener("change", function(e){ cfgFiltro = e.target.value; cfgSel = {}; pintaClubesCfg(); });
+  $("cfgClubLista").addEventListener("change", function(e){
+    var ch = e.target.closest("input[type=checkbox]"); if (!ch) return;
+    cfgSel[ch.dataset.id] = ch.checked;
+    cuentaSeleccion();
+  });
+  $("cfgTodos").addEventListener("click", function(){
+    var cajas = $("cfgClubLista").querySelectorAll("input[type=checkbox]");
+    var faltan = Array.prototype.some.call(cajas, function(c){ return !c.checked; });
+    Array.prototype.forEach.call(cajas, function(c){ c.checked = faltan; cfgSel[c.dataset.id] = faltan; });
+    cuentaSeleccion();
+  });
+  $("cfgMover").addEventListener("click", function(){ aplicaClubes("mover"); });
+  $("cfgBorrar").addEventListener("click", function(){
+    if (!cfgBorrarArmado){
+      cfgBorrarArmado = true;
+      $("cfgBorrar").textContent = "Confirmar baja";
+      setTimeout(function(){ cfgBorrarArmado = false; $("cfgBorrar").textContent = "Dar de baja"; }, 5000);
+      return;
+    }
+    cfgBorrarArmado = false; $("cfgBorrar").textContent = "Dar de baja";
+    aplicaClubes("baja");
+  });  $("editCancel").addEventListener("click", function(){ $("editModal").hidden = true; });
   $("editForm").addEventListener("submit", saveClub);
   $("delBtn").addEventListener("click", delClub);
 
@@ -1004,6 +1308,11 @@ footer{max-width:1400px; margin:0 auto; padding:0 20px 40px; color:var(--ink-3);
 
   (async function start(){
     cargaMapa();          // en paralelo con los datos: es la vista de entrada
+    try {
+      var rr = await fetch("/api/regiones", {cache:"no-store"});
+      var jr = await rr.json();
+      if (jr && Array.isArray(jr.regiones) && jr.regiones.length) regiones = jr.regiones;
+    } catch(e){ /* se queda el respaldo del archivo */ }
     try {
       await cargar();
     } catch(e){
