@@ -103,10 +103,10 @@ function sinPrivados(lista) {
   });
 }
 
-// La región se guarda siempre como "Región 1" … "Región 5".
+// La región se guarda siempre como "Región 1" … "Región 6".
 // Cualquier variante que llegue (R1, Region 1, r3, 4) se normaliza aquí,
 // así el dato queda parejo aunque alguien escriba a mano contra la API.
-const REGIONES = ["Región 1", "Región 2", "Región 3", "Región 4", "Región 5"];
+const REGIONES = ["Región 1", "Región 2", "Región 3", "Región 4", "Región 5", "Región 6"];
 
 // Las 32 entidades, para que el mapa siempre reciba un nombre que reconoce.
 const ENTIDADES = ["Aguascalientes","Baja California","Baja California Sur","Campeche","Chiapas",
@@ -131,7 +131,7 @@ function normRegion(v) {
   const m = /(\d)/.exec(s);
   if (!m) return "";
   const n = Number(m[1]);
-  return n >= 1 && n <= 5 ? REGIONES[n - 1] : "";
+  return n >= 1 && n <= REGIONES.length ? REGIONES[n - 1] : "";
 }
 
 function limpiar(lista) {
